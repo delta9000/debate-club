@@ -1,0 +1,27 @@
+# Full config with all defaults spelled out.
+# Copy this and modify what you need.
+
+server:
+  base_url: http://localhost:8001/v1
+  api_key: not-needed
+
+debaters:
+  - model: gpt-oss-120b
+    voice: am_michael
+    look: a confident man in a sharp blue suit with slicked-back dark hair
+    color: blue and gold tones
+  - model: Qwen3-VL-30B-A3B-Instruct
+    voice: af_sky
+    look: a fierce woman in a red blazer with short black hair
+    color: red and black tones
+
+judge:
+  model: MiniMax-M2.5-Q4
+  voice: bm_george
+
+image_model: z-image
+tts_model: kokoro-tts
+rounds: 2
+output_dir: output
+
+topic: Is a hot dog a sandwich?

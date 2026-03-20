@@ -1,0 +1,19 @@
+[project]
+name = "debate-club"
+version = "0.1.0"
+description = "AI debate club: two LLMs argue, a third judges, illustrated as a graphic novel video"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic-ai>=1.70.0",
+    "requests>=2.32.5",
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+debate-club = "debate_club.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
