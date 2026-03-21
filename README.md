@@ -20,7 +20,7 @@ that serves text, image, and TTS models.
 ## Install
 
 ```bash
-git clone https://github.com/user/debate-club.git
+git clone https://github.com/delta9000/debate-club.git
 cd debate-club
 uv sync
 ```

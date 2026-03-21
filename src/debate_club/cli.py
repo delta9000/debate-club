@@ -54,8 +54,14 @@ def main():
     config = load_config(path=config_path, topic=topic_override)
     video = run_debate(config)
 
-    if not args.no_open and platform.system() == "Darwin":
-        subprocess.run(["open", str(video)])
+    if not args.no_open:
+        system = platform.system()
+        if system == "Darwin":
+            subprocess.run(["open", str(video)])
+        elif system == "Linux":
+            subprocess.run(["xdg-open", str(video)])
+        elif system == "Windows":
+            subprocess.run(["start", "", str(video)], shell=True)
 
 
 if __name__ == "__main__":

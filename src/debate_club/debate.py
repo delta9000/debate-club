@@ -11,7 +11,7 @@ from pydantic_ai.providers.openai import OpenAIProvider
 from .art import build_panel_prompt, build_title_prompt, build_verdict_prompt, generate_image
 from .audio import generate_speech
 from .config import Config, DebaterConfig
-from .types import AllScenes, DebateArgument, DebateSides, Panel, Verdict
+from .types import AllScenes, DebateArgument, DebateSides, Panel, PanelScene, Verdict
 from .video import compose_video
 
 
@@ -30,11 +30,17 @@ def _make_out_dir(config: Config) -> Path:
 
 
 def _gen_image(config: Config, prompt: str, path: Path) -> Path:
-    return generate_image(config.server.base_url, config.image_model, prompt, path)
+    return generate_image(
+        config.server.base_url, config.image_model, prompt, path,
+        api_key=config.server.api_key,
+    )
 
 
 def _gen_speech(config: Config, text: str, voice: str, path: Path) -> Path:
-    return generate_speech(config.server.base_url, config.tts_model, text, voice, path)
+    return generate_speech(
+        config.server.base_url, config.tts_model, text, voice, path,
+        api_key=config.server.api_key,
+    )
 
 
 def run_debate(config: Config) -> Path:
@@ -150,12 +156,15 @@ def run_debate(config: Config) -> Path:
 
     # Step 4: Art direction (judge writes scene directions with full context)
     print("\n[4/5] Art-directing panels and generating assets...")
+    num_panels = config.rounds * 2
     art_director = Agent(
         _make_model(config, config.judge.model),
         output_type=AllScenes,
         instructions=(
             "You are a comic book art director. "
             "Given a debate transcript, write scene directions for each panel. "
+            f"You must produce exactly {num_panels} panel scenes in the panels list "
+            f"({config.rounds} rounds x 2 sides, alternating FOR then AGAINST each round). "
             "Focus on physical comedy, exaggerated reactions, and visual gags. "
             "You only describe ACTION, EXPRESSION, BACKGROUND GAG, and the FUNNIEST LINE for the speech bubble. "
             "Do NOT describe what the characters look like (that's handled separately). "
@@ -189,13 +198,11 @@ def run_debate(config: Config) -> Path:
     )
     panels.append(Panel(image_path=img, audio_path=audio, speaker="NARRATOR", text=topic))
 
-    # Debate panels
-    scene_list: list[tuple[object, DebateArgument, DebaterConfig, str]] = [
-        (scenes.round_1_for, history_for[0], d_for, "r1_for"),
-        (scenes.round_1_against, history_against[0], d_against, "r1_against"),
-        (scenes.round_2_for, history_for[1], d_for, "r2_for"),
-        (scenes.round_2_against, history_against[1], d_against, "r2_against"),
-    ]
+    # Debate panels — built dynamically from however many rounds were configured
+    scene_list: list[tuple[PanelScene, DebateArgument, DebaterConfig, str]] = []
+    for r in range(config.rounds):
+        scene_list.append((scenes.panels[r * 2], history_for[r], d_for, f"r{r+1}_for"))
+        scene_list.append((scenes.panels[r * 2 + 1], history_against[r], d_against, f"r{r+1}_against"))
 
     for idx, (scene, arg, debater, label) in enumerate(scene_list, start=1):
         img_prompt = build_panel_prompt(scene, debater)
@@ -205,14 +212,15 @@ def run_debate(config: Config) -> Path:
         panels.append(Panel(image_path=img, audio_path=audio, speaker=debater.model, text=arg.argument))
 
     # Verdict
-    img = _gen_image(config, build_verdict_prompt(scenes.verdict_gag), out / "05_verdict.png")
+    verdict_idx = len(scene_list) + 1
+    img = _gen_image(config, build_verdict_prompt(scenes.verdict_gag), out / f"{verdict_idx:02d}_verdict.png")
     verdict_text = (
         f"The verdict is in! {verdict.winner} wins! "
         f"{verdict.reasoning} "
         f"Final score: FOR {verdict.score_for} out of 10, AGAINST {verdict.score_against} out of 10. "
         f"Best moment of the debate: {verdict.best_moment}"
     )
-    audio = _gen_speech(config, verdict_text, config.judge.voice, out / "05_verdict.mp3")
+    audio = _gen_speech(config, verdict_text, config.judge.voice, out / f"{verdict_idx:02d}_verdict.mp3")
     panels.append(Panel(image_path=img, audio_path=audio, speaker="JUDGE", text=verdict.reasoning))
 
     # Step 5: Composite video

@@ -34,10 +34,10 @@ class PanelScene(BaseModel):
 
 class AllScenes(BaseModel):
     title_gag: str = Field(description="A funny visual concept for the cover image, 10-20 words")
-    round_1_for: PanelScene
-    round_1_against: PanelScene
-    round_2_for: PanelScene
-    round_2_against: PanelScene
+    panels: list[PanelScene] = Field(
+        description="Scene directions for each debate panel, in order: "
+        "round 1 FOR, round 1 AGAINST, round 2 FOR, round 2 AGAINST, etc."
+    )
     verdict_gag: str = Field(description="A funny visual for the verdict panel, 10-20 words")
 
 
