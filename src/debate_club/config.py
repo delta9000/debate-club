@@ -57,6 +57,6 @@ def load_config(path: Path | None = None, topic: str | None = None) -> Config:
         config = Config()
 
     if topic is not None:
-        config.topic = topic
+        config = config.model_copy(update={"topic": topic})
 
     return config

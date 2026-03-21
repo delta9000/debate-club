@@ -1,22 +1,51 @@
 """Image generation and prompt building."""
 
+from __future__ import annotations
+
 import base64
+import time
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import requests
 
 from .config import DebaterConfig
 
+if TYPE_CHECKING:
+    from .types import PanelScene
 
-def generate_image(base_url: str, model: str, prompt: str, path: Path, size: str = "1024x1024") -> Path:
+_MAX_RETRIES = 1
+_RETRY_DELAY = 2
+
+
+def generate_image(
+    base_url: str, model: str, prompt: str, path: Path,
+    size: str = "1024x1024", api_key: str | None = None,
+) -> Path:
     """Generate an image via an OpenAI-compatible image generation endpoint."""
     print(f"    Generating image: {path.name}...")
-    resp = requests.post(
-        f"{base_url}/images/generations",
-        json={"model": model, "prompt": prompt, "size": size},
-        timeout=300,
-    )
-    resp.raise_for_status()
+    headers = {}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    for attempt in range(_MAX_RETRIES + 1):
+        try:
+            resp = requests.post(
+                f"{base_url}/images/generations",
+                json={"model": model, "prompt": prompt, "size": size},
+                headers=headers,
+                timeout=300,
+            )
+            resp.raise_for_status()
+            break
+        except requests.RequestException as exc:
+            if attempt < _MAX_RETRIES:
+                print(f"    Image generation failed, retrying in {_RETRY_DELAY}s...")
+                time.sleep(_RETRY_DELAY)
+            else:
+                raise RuntimeError(
+                    f"Image generation failed for {path.name} — is your server running at {base_url}? "
+                    f"Original error: {exc}"
+                ) from exc
     data = resp.json()["data"][0]
     if "b64_json" in data:
         path.write_bytes(base64.b64decode(data["b64_json"]))
@@ -25,7 +54,7 @@ def generate_image(base_url: str, model: str, prompt: str, path: Path, size: str
     return path
 
 
-def build_panel_prompt(scene, debater: DebaterConfig) -> str:
+def build_panel_prompt(scene: "PanelScene", debater: DebaterConfig) -> str:
     return (
         f"Graphic novel panel, bold comic book art style, dramatic lighting, "
         f"thick ink outlines, halftone dots, high contrast, {debater.color}. "
